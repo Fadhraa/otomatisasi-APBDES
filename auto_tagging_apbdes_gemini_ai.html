@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auto-Tagging APBDes — Gemini AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .drop-active { border-color: #059669 !important; background-color: #ecfdf5 !important; }
+    .custom-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    select { background-image: none; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navbar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">Auto-Tagging APBDes</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">Otomatisasi Tagging SDG's Desa &amp; Prioritas berbasis Gemini AI</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="api-status-pill" class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+          <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+          API Belum Diuji
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Step 1 & 2 Grid: Gemini API Config + File Upload -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Gemini API Configuration -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center">1</span>
+              <h2 class="text-sm font-semibold text-slate-900">Konfigurasi Gemini API</h2>
+            </div>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1">
+              Dapatkan API Key
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            </a>
+          </div>
+
+          <div>
+            <label for="api-key-input" class="block text-xs font-medium text-slate-600 mb-1.5">Gemini API Key</label>
+            <div class="relative">
+              <input
+                id="api-key-input"
+                type="password"
+                autocomplete="off"
+                placeholder="AIzaSy..."
+                class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 pr-10 text-sm text-slate-900 focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition"
+              />
+              <button id="toggle-key-btn" type="button" aria-label="Tampilkan API Key" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1.5">API key hanya dipakai langsung dari browser ke endpoint Google Gemini dan tidak dikirim ke server lain.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="model-select" class="block text-xs font-medium text-slate-600 mb-1.5">Model Gemini</label>
+              <select id="model-select" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
+                <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite (Rekomendasi)</option>
+                <option value="gemini-3.6-flash">gemini-3.6-flash (Cepat &amp; Akurat)</option>
+                <option value="gemini-4-neon">gemini-4-neon (Gemini 4 Cepat)</option>
+                <option value="gemini-4-carbon">gemini-4-carbon (Gemini 4 Lengkap)</option>
+              </select>
+            </div>
+            <div class="flex items-end">
+              <button id="test-api-btn" type="button" class="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium text-sm px-3.5 py-2 transition">
+                <i data-lucide="plug-zap" class="w-4 h-4 text-emerald-600"></i>
+                Uji Koneksi API
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Excel File Upload (1 File) -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold flex items-center justify-center">2</span>
+            <h2 class="text-sm font-semibold text-slate-900">Upload File Excel APBDes (.xlsx)</h2>
+          </div>
+          <button id="clear-file-btn" type="button" class="hidden text-xs font-medium text-rose-700 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 transition">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            Hapus File
+          </button>
+        </div>
+
+        <div id="dropzone" class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center hover:border-emerald-400 hover:bg-slate-50/70 transition cursor-pointer">
+          <input id="file-input" type="file" accept=".xlsx" class="hidden" />
+          <div class="mx-auto w-11 h-11 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mb-2.5">
+            <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+          </div>
+          <p class="text-sm font-medium text-slate-800">Klik untuk pilih file atau seret file <span class="font-semibold text-emerald-700">.xlsx</span> ke sini</p>
+          <p class="text-xs text-slate-500 mt-1">Mendukung template APBDes dengan sheet <code class="bg-slate-100 px-1 py-0.5 rounded">APBDES2026</code> dan <code class="bg-slate-100 px-1 py-0.5 rounded">referensi</code>. Rumus &amp; dropdown asli tetap terjaga.</p>
+          <div id="file-badge" class="hidden mt-3 inline-flex items-center gap-2 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium px-3 py-1.5 rounded-full">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+            <span id="file-badge-name">file.xlsx</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Identity & KPI Summary -->
+    <section id="summary-section" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Desa &amp; Wilayah</p>
+        <p id="meta-desa" class="text-sm sm:text-base font-bold text-slate-400 mt-1 truncate">Belum ada file</p>
+        <p id="meta-wilayah" class="text-xs text-slate-400 mt-0.5 truncate">Upload file .xlsx untuk mulai</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Baris Belanja &amp; Pembiayaan 6.2.x</p>
+        <p id="stat-total-rows" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">0</p>
+        <p id="stat-dds-rows" class="text-xs text-slate-500 mt-0.5">0 baris DDS/SDD (wajib Prioritas)</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Progres Tagging SDG's</p>
+        <div class="flex items-baseline justify-between mt-1">
+          <p id="stat-sdg-done" class="text-xl sm:text-2xl font-bold text-emerald-700">0 / 0</p>
+          <span id="stat-sdg-pct" class="text-xs font-semibold text-emerald-600">0%</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden">
+          <div id="stat-sdg-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Progres Prioritas (DDS/SDD)</p>
+        <div class="flex items-baseline justify-between mt-1">
+          <p id="stat-prio-done" class="text-xl sm:text-2xl font-bold text-indigo-700">0 / 0</p>
+          <span id="stat-prio-pct" class="text-xs font-semibold text-indigo-600">0%</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-100 rounded-full mt-2 overflow-hidden">
+          <div id="stat-prio-bar" class="h-full bg-indigo-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Action Bar & Table -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+
+      <!-- Toolbar -->
+      <div class="p-4 sm:p-5 border-b border-slate-200 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="run-ai-btn" type="button" class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold text-sm px-4 py-2.5 shadow-sm transition">
+              <i data-lucide="wand-2" class="w-4 h-4"></i>
+              <span>Jalankan Auto-Tagging AI</span>
+            </button>
+            <button id="download-xlsx-btn" type="button" class="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-semibold text-sm px-4 py-2.5 shadow-sm transition">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Download Excel (.xlsx)</span>
+            </button>
+            <button id="clear-tags-btn" type="button" class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-600 font-medium text-sm px-3.5 py-2.5 transition">
+              <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+              <span>Reset Tagging</span>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="relative flex-1 sm:flex-none sm:w-56">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="search-input" type="text" placeholder="Cari uraian / kode..." class="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-xs sm:text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none" />
+            </div>
+            <select id="filter-select" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm text-slate-700 focus:border-emerald-500 outline-none">
+              <option value="all">Semua Baris</option>
+              <option value="dds">Hanya DDS / SDD</option>
+              <option value="non-dds">Non-DDS (PAD/PBH/ADD/DLL)</option>
+              <option value="untagged">Belum Terisi</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- AI Progress Bar -->
+        <div id="ai-progress-box" class="hidden rounded-xl bg-emerald-50 border border-emerald-200 p-3.5">
+          <div class="flex items-center justify-between gap-2 text-xs font-medium text-emerald-900 mb-1.5">
+            <span id="ai-progress-text" class="inline-flex items-center gap-2">
+              <span class="w-3.5 h-3.5 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin inline-block"></span>
+              Mengirim data ke Gemini AI...
+            </span>
+            <span id="ai-progress-pct">0%</span>
+          </div>
+          <div class="w-full h-2 bg-emerald-100 rounded-full overflow-hidden">
+            <div id="ai-progress-bar" class="h-full bg-emerald-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Persistent Error Box -->
+        <div id="ai-error-box" class="hidden rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-900 flex items-start justify-between gap-3">
+          <div class="flex items-start gap-2 min-w-0">
+            <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i>
+            <div class="min-w-0">
+              <p class="font-semibold text-rose-800">Gagal Memproses AI</p>
+              <p id="ai-error-detail" class="mt-0.5 break-words text-rose-700"></p>
+            </div>
+          </div>
+          <button id="close-error-btn" type="button" class="text-rose-500 hover:text-rose-700 shrink-0 p-0.5" aria-label="Tutup pesan error">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+
+      </div>
+
+      <!-- Data Table -->
+      <div class="overflow-x-auto custom-scroll">
+        <table class="w-full text-left border-collapse min-w-[980px]">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <th class="py-3 px-3 w-14 text-center">Baris</th>
+              <th class="py-3 px-3 w-24">Kode</th>
+              <th class="py-3 px-3">Uraian Belanja / Pembiayaan</th>
+              <th class="py-3 px-3 w-32 text-right">Anggaran (Rp)</th>
+              <th class="py-3 px-3 w-24 text-center">Sumber</th>
+              <th class="py-3 px-3 w-72">Tagging SDG's Desa (Kolom L)</th>
+              <th class="py-3 px-2 w-12 text-center">M</th>
+              <th class="py-3 px-3 w-56">Tagging Prioritas (Kolom N)</th>
+              <th class="py-3 px-2 w-12 text-center">O</th>
+            </tr>
+          </thead>
+          <tbody id="table-body" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+        </table>
+      </div>
+
+      <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <span id="table-footer-count">Menampilkan 0 baris</span>
+        <span>Aturan: <strong>Kolom N (Prioritas)</strong> hanya aktif untuk sumber dana <strong>DDS / SDD</strong> sesuai petunjuk APBDes.</span>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. DEFAULT REFERENCE OPTIONS (Exact strings from sheet `referensi`)
+    // =========================================================================
+    const DEFAULT_SDG_OPTIONS = [
+      { label: "1| Desa tanpa Kemiskinan", code: 1 },
+      { label: "2|Desa tanpa Kelaparan", code: 2 },
+      { label: "3|Desa Sehat dan Sejahtera", code: 3 },
+      { label: "4|Pendidikan desa berkualitas", code: 4 },
+      { label: "5|Keterlbatan Perempuan Desa", code: 5 },
+      { label: "6|Desa layak air bersih dan sanitasi", code: 6 },
+      { label: "7|Desa berenergi bersih dan terbarukan", code: 7 },
+      { label: "8|Pertumbuhan ekonomi desa merata", code: 8 },
+      { label: "9|Infrastruktur dan inovasi desa sesuai kebutuhan", code: 9 },
+      { label: "10|Desa tanpa kesenjangan", code: 10 },
+      { label: "11|Kawasan permukiman desa aman dan nyaman", code: 11 },
+      { label: "12|Konsumsi dan produksi desa sadar lingkungan", code: 12 },
+      { label: "13|Desa tanggap perubahan iklim", code: 13 },
+      { label: "14|Desa peduli lingkungan laut", code: 14 },
+      { label: "15|Desa peduli lingkungan darat", code: 15 },
+      { label: "16|Desa damai berkeadilan", code: 16 },
+      { label: "17|Kemitraan untuk pembangunan desa", code: 17 }
+    ];
+
+    const DEFAULT_PRIO_OPTIONS = [
+      { label: "Stunting", code: 1 },
+      { label: "Ketahanan Pangan", code: 2 },
+      { label: "Pengentasan Kemiskinan", code: 3 },
+      { label: "BUMDes", code: 4 },
+      { label: "SDM", code: 5 },
+      { label: "Layanan dasar kesehatan", code: 6 },
+      { label: "Infrastruktur", code: 7 },
+      { label: "Potensi dan keunggulan desa", code: 8 },
+      { label: "Perubahan Iklim", code: 9 },
+      { label: "Bencana", code: 10 },
+      { label: "Desa Digital", code: 11 },
+      { label: "Prioritas Lainnya", code: 12 },
+      { label: "bukan prioritas", code: 13 }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE (Clean empty state on startup)
+    // =========================================================================
+    const state = {
+      fileName: "",
+      originalBuffer: null,
+      targetSheetName: "",
+      meta: null,
+      sdgOptions: [...DEFAULT_SDG_OPTIONS],
+      prioOptions: [...DEFAULT_PRIO_OPTIONS],
+      rows: [],
+      search: "",
+      filter: "all",
+      isRunning: false
+    };
+
+    // =========================================================================
+    // 3. HELPERS
+    // =========================================================================
+    const el = (id) => document.getElementById(id);
+
+    function formatRupiah(num) {
+      if (num === null || num === undefined || isNaN(Number(num))) return "0";
+      return Number(num).toLocaleString("id-ID");
+    }
+
+    function isPriorityEligible(sumber) {
+      const s = String(sumber || "").trim().toUpperCase();
+      return s === "DDS" || s === "SDD";
+    }
+
+    function getSdgCode(label) {
+      const found = state.sdgOptions.find(o => o.label === label);
+      return found ? found.code : "-";
+    }
+
+    function getPrioCode(label) {
+      const found = state.prioOptions.find(o => o.label === label);
+      return found ? found.code : "-";
+    }
+
+    function showToast(message, type = "info") {
+      const container = el("toast-container");
+      const colors = {
+        success: "bg-emerald-600 text-white",
+        error: "bg-rose-600 text-white",
+        warning: "bg-amber-600 text-white",
+        info: "bg-slate-800 text-white"
+      };
+      const toast = document.createElement("div");
+      toast.className = `pointer-events-auto rounded-xl px-4 py-3 text-xs sm:text-sm font-medium shadow-lg flex items-center justify-between gap-3 transition-all ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translateY(6px)";
+        setTimeout(() => toast.remove(), 250);
+      }, 4200);
+    }
+
+    function setApiStatus(status, text) {
+      const pill = el("api-status-pill");
+      const styles = {
+        idle: "bg-slate-100 text-slate-600",
+        ok: "bg-emerald-50 text-emerald-700 border border-emerald-200",
+        err: "bg-rose-50 text-rose-700 border border-rose-200",
+        loading: "bg-amber-50 text-amber-700 border border-amber-200"
+      };
+      const dot = {
+        idle: "bg-slate-400",
+        ok: "bg-emerald-500",
+        err: "bg-rose-500",
+        loading: "bg-amber-500 animate-pulse"
+      };
+      pill.className = `inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ${styles[status] || styles.idle}`;
+      pill.innerHTML = `<span class="w-2 h-2 rounded-full ${dot[status] || dot.idle}"></span>${escapeHtml(text)}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getSourceBadgeClass(sumber) {
+      const s = String(sumber || "").toUpperCase();
+      if (s === "DDS" || s === "SDD") return "bg-purple-100 text-purple-800 border border-purple-200";
+      if (s === "ADD") return "bg-sky-100 text-sky-800 border border-sky-200";
+      if (s === "PBH") return "bg-amber-100 text-amber-800 border border-amber-200";
+      if (s === "PAD") return "bg-emerald-100 text-emerald-800 border border-emerald-200";
+      if (!s) return "bg-slate-100 text-slate-500 border border-slate-200";
+      return "bg-slate-100 text-slate-700 border border-slate-200";
+    }
+
+    // =========================================================================
+    // 4. EXCEL PARSER (SheetJS)
+    // =========================================================================
+    function getCellVal(ws, col, row) {
+      const cell = ws[`${col}${row}`];
+      if (!cell) return "";
+      return cell.v !== undefined && cell.v !== null ? String(cell.v).trim() : "";
+    }
+
+    function getCellRawVal(ws, col, row) {
+      const cell = ws[`${col}${row}`];
+      if (!cell) return "";
+      return cell.v !== undefined && cell.v !== null ? String(cell.v) : "";
+    }
+
+    function getCellNum(ws, col, row) {
+      const cell = ws[`${col}${row}`];
+      if (!cell || cell.v === undefined || cell.v === null || cell.v === "") return 0;
+      const n = Number(cell.v);
+      return isNaN(n) ? 0 : n;
+    }
+
+    async function handleFileUpload(file) {
+      if (!file || !file.name.toLowerCase().endsWith(".xlsx")) {
+        showToast("Mohon pilih file Excel dengan format .xlsx", "error");
+        return;
+      }
+      try {
+        const buffer = await file.arrayBuffer();
+        const wb = XLSX.read(buffer, { type: "array" });
+
+        // Find main APBDES sheet (exclude CONTOH)
+        const targetSheetName =
+          wb.SheetNames.find(n => /^APBDES/i.test(n.trim())) ||
+          wb.SheetNames.find(n => /APBDES/i.test(n) && !/CONTOH/i.test(n) && !/REKAP/i.test(n));
+
+        if (!targetSheetName) {
+          showToast("Sheet APBDES tidak ditemukan di dalam file ini.", "error");
+          return;
+        }
+
+        const ws = wb.Sheets[targetSheetName];
+        const wsRef = wb.Sheets["referensi"];
+
+        // Extract exact reference options (preserving spaces & exact spelling)
+        const sdgOpts = [];
+        const prioOpts = [];
+        const refAkunBelanja = {};
+        const refAkunPembiayaan = {};
+
+        if (wsRef) {
+          for (let r = 2; r <= 25; r++) {
+            const sdgText = getCellRawVal(wsRef, "K", r);
+            const sdgCode = getCellNum(wsRef, "L", r) || getCellNum(wsRef, "J", r);
+            if (sdgText) sdgOpts.push({ label: sdgText, code: sdgCode || sdgOpts.length + 1 });
+          }
+          for (let r = 2; r <= 20; r++) {
+            const prioText = getCellRawVal(wsRef, "S", r);
+            const prioCode = getCellNum(wsRef, "T", r) || getCellNum(wsRef, "R", r);
+            if (prioText) prioOpts.push({ label: prioText, code: prioCode || prioOpts.length + 1 });
+          }
+          for (let r = 3; r <= 420; r++) {
+            const k = getCellVal(wsRef, "A", r);
+            const u = getCellVal(wsRef, "B", r);
+            if (k && u) refAkunBelanja[k] = u;
+          }
+          for (let r = 3; r <= 15; r++) {
+            const k = getCellVal(wsRef, "G", r);
+            const u = getCellVal(wsRef, "H", r);
+            if (k && u) refAkunPembiayaan[k] = u;
+          }
+        }
+
+        state.sdgOptions = sdgOpts.length ? sdgOpts : [...DEFAULT_SDG_OPTIONS];
+        state.prioOptions = prioOpts.length ? prioOpts : [...DEFAULT_PRIO_OPTIONS];
+
+        // Extract village metadata
+        state.meta = {
+          tahun: getCellVal(ws, "D", 3) || "-",
+          provinsi: getCellVal(ws, "D", 4) || "-",
+          kabupaten: getCellVal(ws, "D", 5) || "-",
+          idDesa: getCellVal(ws, "J", 3) || "-",
+          namaDesa: getCellVal(ws, "J", 4) || "-",
+          kecamatan: getCellVal(ws, "J", 5) || "-",
+          sheetName: targetSheetName
+        };
+
+        // Locate BELANJA and PEMBIAYAAN boundaries dynamically
+        const range = XLSX.utils.decode_range(ws["!ref"] || "A1:V300");
+        const maxRow = Math.min(range.e.r + 1, 500);
+        let belanjaStart = 21;
+        let belanjaEnd = 221;
+        let pembiayaanStart = 225;
+        let pembiayaanEnd = 240;
+
+        for (let r = 15; r <= maxRow; r++) {
+          const h = getCellVal(ws, "H", r).toUpperCase();
+          if (h === "BELANJA") belanjaStart = r + 1;
+          else if (h.startsWith("JUMLAH BELANJA")) belanjaEnd = r - 1;
+          else if (h === "PEMBIAYAAN") pembiayaanStart = r + 1;
+          else if (h.startsWith("JUMLAH PEMBIAYAAN")) pembiayaanEnd = r - 1;
+        }
+
+        const parsedRows = [];
+
+        // Parse Belanja rows
+        for (let r = belanjaStart; r <= belanjaEnd; r++) {
+          const a = getCellVal(ws, "A", r);
+          const b = getCellVal(ws, "B", r);
+          const c = getCellVal(ws, "C", r);
+          const anggaran = getCellNum(ws, "I", r);
+          let uraian = getCellVal(ws, "H", r).replace(/\s+/g, " ").trim();
+          const sumber = getCellVal(ws, "J", r).toUpperCase();
+
+          if (!a && !b && !c && !anggaran) continue;
+
+          const kode = [a, b, c].filter(Boolean).join(".");
+          if (!uraian && refAkunBelanja[kode]) uraian = refAkunBelanja[kode];
+          if (!uraian && !anggaran) continue;
+
+          parsedRows.push({
+            row: r,
+            jenis: "Belanja",
+            kode,
+            uraian: uraian || "(Uraian tidak ditemukan di referensi)",
+            anggaran,
+            sumber,
+            sdg: getCellRawVal(ws, "L", r),
+            prio: getCellRawVal(ws, "N", r),
+            alasan: ""
+          });
+        }
+
+        // Parse Pembiayaan Keluar (6.2.x)
+        for (let r = pembiayaanStart; r <= pembiayaanEnd; r++) {
+          const d = getCellVal(ws, "D", r);
+          const e = getCellVal(ws, "E", r);
+          const f = getCellVal(ws, "F", r);
+          const anggaran = getCellNum(ws, "I", r);
+          if (d !== "6" || e !== "2") continue;
+          const kode = [d, e, f].filter(Boolean).join(".");
+          let uraian = getCellVal(ws, "H", r).replace(/\s+/g, " ").trim();
+          if (!uraian && refAkunPembiayaan[kode]) uraian = refAkunPembiayaan[kode];
+          const sumber = getCellVal(ws, "J", r).toUpperCase();
+
+          parsedRows.push({
+            row: r,
+            jenis: "Pembiayaan",
+            kode,
+            uraian: uraian || "Pengeluaran Pembiayaan",
+            anggaran,
+            sumber,
+            sdg: getCellRawVal(ws, "L", r),
+            prio: getCellRawVal(ws, "N", r),
+            alasan: ""
+          });
+        }
+
+        if (!parsedRows.length) {
+          showToast("Tidak ditemukan baris belanja aktif di sheet " + targetSheetName, "warning");
+          return;
+        }
+
+        state.fileName = file.name;
+        state.originalBuffer = buffer;
+        state.targetSheetName = targetSheetName;
+        state.rows = parsedRows;
+
+        el("file-badge").classList.remove("hidden");
+        el("file-badge-name").textContent = `${file.name} (${parsedRows.length} baris)`;
+        el("clear-file-btn").classList.remove("hidden");
+        hideAiError();
+
+        renderAll();
+        showToast(`Berhasil memuat ${parsedRows.length} baris dari ${file.name}`, "success");
+      } catch (err) {
+        console.error(err);
+        showToast("Gagal membaca file Excel: " + err.message, "error");
+      }
+    }
+
+    // =========================================================================
+    // 5. GEMINI API INTEGRATION (Structured Output with Enum Constraints)
+    // =========================================================================
+    async function testGeminiConnection() {
+      const apiKey = el("api-key-input").value.trim();
+      const model = el("model-select").value;
+      if (!apiKey) {
+        showToast("Masukkan Gemini API Key terlebih dahulu.", "warning");
+        return;
+      }
+      setApiStatus("loading", "Menguji API...");
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: "Balas hanya dengan kata: OK" }] }],
+            generationConfig: { maxOutputTokens: 64 }
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data?.error?.message || `HTTP ${res.status}`);
+        }
+        setApiStatus("ok", `Terhubung (${model})`);
+        showToast("Koneksi ke Gemini API berhasil!", "success");
+      } catch (err) {
+        setApiStatus("err", "Koneksi Gagal");
+        showToast("Gagal terhubung ke Gemini API: " + err.message, "error");
+      }
+    }
+
+    function showAiError(msg) {
+      el("ai-error-detail").textContent = msg;
+      el("ai-error-box").classList.remove("hidden");
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function hideAiError() {
+      el("ai-error-box").classList.add("hidden");
+      el("ai-error-detail").textContent = "";
+    }
+
+    function extractGeminiText(data) {
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const answerParts = parts.filter(p => !p.thought && typeof p.text === "string" && p.text.trim().length > 0);
+      const chosen = answerParts.length ? answerParts.map(p => p.text).join("") : (parts[parts.length - 1]?.text || "");
+      return chosen.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    }
+
+    async function runAiAutoTagging() {
+      const apiKey = el("api-key-input").value.trim();
+      const model = el("model-select").value;
+
+      if (!apiKey) {
+        showToast("Masukkan Gemini API Key terlebih dahulu di langkah 1.", "warning");
+        el("api-key-input").focus();
+        return;
+      }
+      if (!state.rows.length) {
+        showToast("Belum ada data belanja untuk diproses.", "warning");
+        return;
+      }
+
+      hideAiError();
+      state.isRunning = true;
+      el("run-ai-btn").disabled = true;
+      el("download-xlsx-btn").disabled = true;
+      el("ai-progress-box").classList.remove("hidden");
+      updateProgress(10, "Menyiapkan prompt & daftar kode referensi...");
+
+      const sdgListText = state.sdgOptions.map(o => `${o.code}: ${o.label}`).join("\n");
+      const prioListText = state.prioOptions.map(o => `${o.code}: ${o.label}`).join("\n");
+
+      const chunkSize = 20;
+      const chunks = [];
+      for (let i = 0; i < state.rows.length; i += chunkSize) {
+        chunks.push(state.rows.slice(i, i + chunkSize));
+      }
+
+      try {
+        let processedCount = 0;
+
+        for (let idx = 0; idx < chunks.length; idx++) {
+          const batch = chunks[idx];
+          const pct = Math.round(15 + (idx / chunks.length) * 75);
+          updateProgress(pct, `Memproses batch ${idx + 1} dari ${chunks.length} (${batch.length} baris) via ${model}...`);
+
+          const payloadItems = batch.map(r => ({
+            row: r.row,
+            jenis: r.jenis,
+            kode_rekening: r.kode,
+            uraian: r.uraian,
+            sumber_dana: r.sumber || "TIDAK_DIISI",
+            wajib_prioritas: isPriorityEligible(r.sumber)
+          }));
+
+          const systemInstruction = `Kamu adalah ahli perencanaan keuangan desa (APBDes) Indonesia yang menguasai Permendagri Nomor 20 Tahun 2018, 17 Tujuan SDG's Desa, dan Prioritas Penggunaan Dana Desa.
+
+Daftar kode SDG's Desa (pilih angka 1 sampai 17):
+${sdgListText}
+
+Daftar kode Tagging Prioritas (pilih angka 1 sampai 13, atau 0 jika bukan DDS/SDD):
+${prioListText}
+
+Aturan WAJIB:
+1. "sdg_code": WAJIB angka bulat 1..17 yang paling relevan untuk SEMUA baris.
+2. "prio_code":
+   - Jika "wajib_prioritas" = true (sumber dana DDS atau SDD), WAJIB angka bulat 1..13 yang paling sesuai.
+   - Jika "wajib_prioritas" = false (selain DDS/SDD), WAJIB isi 0.
+3. "alasan": alasan sangat singkat (maksimal 8 kata bahasa Indonesia).
+
+Panduan pemetaan umum:
+- Operasional pemdes/BPD/siltap/musdes/sarana kantor -> sdg_code 17 atau 16; jika DDS operasional pemdes -> prio_code 13 (bukan prioritas) atau 12.
+- PAUD/TK/TPQ -> sdg_code 4, prio_code 5 (SDM).
+- Polindes/Poskesdes -> sdg_code 3, prio_code 6 (Layanan dasar kesehatan).
+- Posyandu/PMT/Bumil -> sdg_code 3, prio_code 1 (Stunting) atau 6.
+- Jalan desa/gorong-gorong/drainase -> sdg_code 9, prio_code 7 (Infrastruktur).
+- Lingkungan hidup/kehutanan -> sdg_code 13 atau 15, prio_code 9 (Perubahan Iklim).
+- Jaringan komunikasi/SID/internet desa -> sdg_code 9, prio_code 11 (Desa Digital).
+- Tanaman pangan/pertanian/TTG -> sdg_code 2 atau 8, prio_code 2 (Ketahanan Pangan).
+- Keadaan mendesak / BLT DD -> sdg_code 1, prio_code 3 (Pengentasan Kemiskinan).
+- Penanggulangan bencana -> sdg_code 13, prio_code 10 (jika DDS).
+- Penyertaan modal BUMDes (6.2.2) -> sdg_code 8, prio_code 4 (jika DDS).`;
+
+          const requestBody = {
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            contents: [{
+              role: "user",
+              parts: [{
+                text: `Klasifikasikan daftar item APBDes berikut dan kembalikan JSON sesuai skema:\n${JSON.stringify(payloadItems, null, 2)}`
+              }]
+            }],
+            generationConfig: {
+              responseMimeType: "application/json",
+              responseSchema: {
+                type: "OBJECT",
+                properties: {
+                  results: {
+                    type: "ARRAY",
+                    items: {
+                      type: "OBJECT",
+                      properties: {
+                        row: { type: "INTEGER" },
+                        sdg_code: { type: "INTEGER" },
+                        prio_code: { type: "INTEGER" },
+                        alasan: { type: "STRING" }
+                      },
+                      required: ["row", "sdg_code", "prio_code", "alasan"]
+                    }
+                  }
+                },
+                required: ["results"]
+              }
+            }
+          };
+
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(requestBody)
+          });
+
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data?.error?.message || `HTTP ${res.status}`);
+          }
+
+          const rawText = extractGeminiText(data);
+          if (!rawText) {
+            throw new Error("Respons teks kosong dari Gemini API.");
+          }
+
+          const parsed = JSON.parse(rawText);
+          const results = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.results) ? parsed.results : []);
+
+          for (const item of results) {
+            const target = state.rows.find(r => r.row === Number(item.row));
+            if (!target) continue;
+
+            const sdgMatch = state.sdgOptions.find(o => Number(o.code) === Number(item.sdg_code));
+            if (sdgMatch) {
+              target.sdg = sdgMatch.label;
+            }
+
+            if (isPriorityEligible(target.sumber)) {
+              const prioMatch = state.prioOptions.find(o => Number(o.code) === Number(item.prio_code));
+              target.prio = prioMatch ? prioMatch.label : (state.prioOptions.find(o => o.code === 13)?.label || "bukan prioritas");
+            } else {
+              target.prio = "";
+            }
+            target.alasan = item.alasan || "";
+            processedCount++;
+          }
+
+          renderAll();
+        }
+
+        if (processedCount === 0) {
+          throw new Error("AI merespons tetapi tidak ada baris yang cocok dengan nomor baris tabel.");
+        }
+
+        updateProgress(100, `Selesai! ${processedCount} baris berhasil ditagging oleh Gemini AI.`);
+        setApiStatus("ok", `Terhubung (${model})`);
+        showToast(`Auto-tagging selesai untuk ${processedCount} baris!`, "success");
+      } catch (err) {
+        console.error(err);
+        setApiStatus("err", "Gagal Memproses");
+        showAiError(err.message || "Terjadi kesalahan saat memanggil Gemini API.");
+        showToast("Error Gemini API: " + err.message, "error");
+      } finally {
+        state.isRunning = false;
+        renderStats();
+        setTimeout(() => {
+          if (!state.isRunning) el("ai-progress-box").classList.add("hidden");
+        }, 3500);
+      }
+    }
+
+    function updateProgress(pct, text) {
+      el("ai-progress-pct").textContent = `${pct}%`;
+      el("ai-progress-bar").style.width = `${pct}%`;
+      el("ai-progress-text").innerHTML = pct >= 100
+        ? `<i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i> ${escapeHtml(text)}`
+        : `<span class="w-3.5 h-3.5 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin inline-block"></span> ${escapeHtml(text)}`;
+      if (pct >= 100 && window.lucide) lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 6. LOSSLESS XLSX XML PATCHER (JSZip — preserves formulas & dropdowns)
+    // =========================================================================
+    async function downloadPatchedExcel() {
+      if (!state.originalBuffer || !state.rows.length) {
+        showToast("Silakan upload file Excel (.xlsx) terlebih dahulu.", "warning");
+        return;
+      }
+
+      try {
+        const zip = await JSZip.loadAsync(state.originalBuffer);
+
+        // Locate worksheet XML path for state.targetSheetName
+        const wbXmlStr = await zip.file("xl/workbook.xml").async("string");
+        const relsXmlStr = await zip.file("xl/_rels/workbook.xml.rels").async("string");
+
+        const parser = new DOMParser();
+        const serializer = new XMLSerializer();
+
+        const wbDoc = parser.parseFromString(wbXmlStr, "application/xml");
+        const relsDoc = parser.parseFromString(relsXmlStr, "application/xml");
+
+        let targetRid = null;
+        const sheets = wbDoc.getElementsByTagName("sheet");
+        for (let i = 0; i < sheets.length; i++) {
+          if (sheets[i].getAttribute("name") === state.targetSheetName) {
+            targetRid = sheets[i].getAttribute("r:id") || sheets[i].getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+            break;
+          }
+        }
+
+        if (!targetRid) {
+          throw new Error("Relasi sheet " + state.targetSheetName + " tidak ditemukan.");
+        }
+
+        let targetPath = null;
+        const rels = relsDoc.getElementsByTagName("Relationship");
+        for (let i = 0; i < rels.length; i++) {
+          if (rels[i].getAttribute("Id") === targetRid) {
+            targetPath = rels[i].getAttribute("Target");
+            break;
+          }
+        }
+
+        if (!targetPath) {
+          throw new Error("Path XML worksheet tidak ditemukan.");
+        }
+        const normalizedPath = targetPath.startsWith("xl/") ? targetPath : `xl/${targetPath.replace(/^\/+/, "")}`;
+
+        // Patch target worksheet XML
+        const sheetXmlStr = await zip.file(normalizedPath).async("string");
+        const sheetDoc = parser.parseFromString(sheetXmlStr, "application/xml");
+        const SHEET_NS = sheetDoc.documentElement.namespaceURI || "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+
+        // Index existing <c> nodes by reference (e.g. "L21")
+        const cellMap = new Map();
+        const allCells = sheetDoc.getElementsByTagName("c");
+        for (let i = 0; i < allCells.length; i++) {
+          const ref = allCells[i].getAttribute("r");
+          if (ref) cellMap.set(ref, allCells[i]);
+        }
+
+        function setInlineStringCell(ref, value) {
+          const cell = cellMap.get(ref);
+          if (!cell) return;
+          while (cell.firstChild) cell.removeChild(cell.firstChild);
+          if (!value) {
+            cell.removeAttribute("t");
+            return;
+          }
+          cell.setAttribute("t", "inlineStr");
+          const isNode = sheetDoc.createElementNS(SHEET_NS, "is");
+          const tNode = sheetDoc.createElementNS(SHEET_NS, "t");
+          if (/^\s|\s$/.test(value)) tNode.setAttribute("xml:space", "preserve");
+          tNode.textContent = value;
+          isNode.appendChild(tNode);
+          cell.appendChild(isNode);
+        }
+
+        function updateCachedFormulaValue(ref, numOrDash) {
+          const cell = cellMap.get(ref);
+          if (!cell) return;
+          const vNodes = cell.getElementsByTagName("v");
+          let vNode = vNodes.length ? vNodes[0] : null;
+          if (!vNode) {
+            vNode = sheetDoc.createElementNS(SHEET_NS, "v");
+            cell.appendChild(vNode);
+          }
+          if (typeof numOrDash === "number") {
+            cell.removeAttribute("t");
+            vNode.textContent = String(numOrDash);
+          } else {
+            cell.setAttribute("t", "str");
+            vNode.textContent = "-";
+          }
+        }
+
+        for (const rowObj of state.rows) {
+          const r = rowObj.row;
+          // Column L: Tagging SDG's Desa
+          setInlineStringCell(`L${r}`, rowObj.sdg || "");
+          updateCachedFormulaValue(`M${r}`, rowObj.sdg ? getSdgCode(rowObj.sdg) : "-");
+
+          // Column N: Tagging Prioritas (only for DDS/SDD)
+          const prioVal = isPriorityEligible(rowObj.sumber) ? (rowObj.prio || "") : "";
+          setInlineStringCell(`N${r}`, prioVal);
+          updateCachedFormulaValue(`O${r}`, prioVal ? getPrioCode(prioVal) : "-");
+        }
+
+        // Force Excel to recalculate REKAP & CEK formulas when opened
+        const calcPrNodes = wbDoc.getElementsByTagName("calcPr");
+        if (calcPrNodes.length) {
+          calcPrNodes[0].setAttribute("fullCalcOnLoad", "1");
+        }
+
+        zip.file(normalizedPath, serializer.serializeToString(sheetDoc));
+        zip.file("xl/workbook.xml", serializer.serializeToString(wbDoc));
+
+        const blob = await zip.generateAsync({
+          type: "blob",
+          mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        });
+
+        const baseName = state.fileName.replace(/\.xlsx$/i, "");
+        const outName = `${baseName}_tagged.xlsx`;
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = dlUrl;
+        a.download = outName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 1500);
+
+        showToast(`File ${outName} berhasil diunduh!`, "success");
+      } catch (err) {
+        console.error(err);
+        showToast("Gagal membuat file Excel hasil tagging: " + err.message, "error");
+      }
+    }
+
+    // =========================================================================
+    // 7. RENDERING
+    // =========================================================================
+    function renderStats() {
+      const hasData = state.rows.length > 0 && state.meta !== null;
+      const total = state.rows.length;
+      const ddsRows = state.rows.filter(r => isPriorityEligible(r.sumber));
+      const sdgDone = state.rows.filter(r => r.sdg && r.sdg !== "").length;
+      const prioDone = ddsRows.filter(r => r.prio && r.prio !== "").length;
+
+      const sdgPct = total ? Math.round((sdgDone / total) * 100) : 0;
+      const prioPct = ddsRows.length ? Math.round((prioDone / ddsRows.length) * 100) : 0;
+
+      const desaEl = el("meta-desa");
+      const wilEl = el("meta-wilayah");
+      if (hasData) {
+        desaEl.textContent = `Desa ${state.meta.namaDesa || "-"}`;
+        desaEl.className = "text-sm sm:text-base font-bold text-slate-900 mt-1 truncate";
+        wilEl.textContent = `Kec. ${state.meta.kecamatan || "-"}, Kab. ${state.meta.kabupaten || "-"} • ${state.meta.tahun || "-"}`;
+        wilEl.className = "text-xs text-slate-500 mt-0.5 truncate";
+      } else {
+        desaEl.textContent = "Belum ada file";
+        desaEl.className = "text-sm sm:text-base font-bold text-slate-400 mt-1 truncate";
+        wilEl.textContent = "Upload file .xlsx untuk mulai";
+        wilEl.className = "text-xs text-slate-400 mt-0.5 truncate";
+      }
+
+      el("stat-total-rows").textContent = String(total);
+      el("stat-dds-rows").textContent = `${ddsRows.length} baris DDS/SDD (wajib Prioritas)`;
+
+      el("stat-sdg-done").textContent = `${sdgDone} / ${total}`;
+      el("stat-sdg-pct").textContent = `${sdgPct}%`;
+      el("stat-sdg-bar").style.width = `${sdgPct}%`;
+
+      el("stat-prio-done").textContent = `${prioDone} / ${ddsRows.length}`;
+      el("stat-prio-pct").textContent = `${prioPct}%`;
+      el("stat-prio-bar").style.width = `${prioPct}%`;
+
+      if (!state.isRunning) {
+        el("run-ai-btn").disabled = !hasData;
+        el("download-xlsx-btn").disabled = !hasData;
+        el("clear-tags-btn").disabled = !hasData;
+      }
+    }
+
+    function renderTable() {
+      const tbody = el("table-body");
+      const q = state.search.toLowerCase().trim();
+
+      const filtered = state.rows.filter(r => {
+        if (state.filter === "dds" && !isPriorityEligible(r.sumber)) return false;
+        if (state.filter === "non-dds" && isPriorityEligible(r.sumber)) return false;
+        if (state.filter === "untagged") {
+          const missingSdg = !r.sdg;
+          const missingPrio = isPriorityEligible(r.sumber) && !r.prio;
+          if (!missingSdg && !missingPrio) return false;
+        }
+        if (q) {
+          const hay = `${r.kode} ${r.uraian} ${r.sumber} ${r.sdg} ${r.prio}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (!state.rows.length) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" class="py-14 px-6 text-center">
+              <div class="mx-auto w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+                <i data-lucide="table-2" class="w-6 h-6"></i>
+              </div>
+              <p class="text-sm font-semibold text-slate-700">Belum ada data APBDes yang dimuat</p>
+              <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">Upload file Excel template APBDes (<code class="bg-slate-100 px-1 rounded">.xlsx</code>) pada panel di atas untuk menampilkan daftar belanja dan memulai Auto-Tagging AI.</p>
+            </td>
+          </tr>`;
+        el("table-footer-count").textContent = "Menampilkan 0 baris";
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-slate-400 text-sm">Tidak ada baris yang cocok dengan filter saat ini.</td></tr>`;
+        el("table-footer-count").textContent = `Menampilkan 0 dari ${state.rows.length} baris`;
+        return;
+      }
+
+      const sdgOptionsHtml = (selected) => {
+        let html = `<option value="">-- Pilih SDG's Desa --</option>`;
+        for (const opt of state.sdgOptions) {
+          const sel = opt.label === selected ? "selected" : "";
+          html += `<option value="${escapeHtml(opt.label)}" ${sel}>${escapeHtml(opt.label)}</option>`;
+        }
+        return html;
+      };
+
+      const prioOptionsHtml = (selected) => {
+        let html = `<option value="">-- Pilih Prioritas --</option>`;
+        for (const opt of state.prioOptions) {
+          const sel = opt.label === selected ? "selected" : "";
+          html += `<option value="${escapeHtml(opt.label)}" ${sel}>${escapeHtml(opt.label)}</option>`;
+        }
+        return html;
+      };
+
+      tbody.innerHTML = filtered.map(r => {
+        const eligible = isPriorityEligible(r.sumber);
+        const sdgCode = r.sdg ? getSdgCode(r.sdg) : "-";
+        const prioCode = eligible && r.prio ? getPrioCode(r.prio) : "-";
+        const alasanHtml = r.alasan
+          ? `<div class="text-[11px] text-emerald-700 mt-1 flex items-center gap-1"><span class="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500"></span>${escapeHtml(r.alasan)}</div>`
+          : "";
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition-colors">
+            <td class="py-2.5 px-3 text-center font-mono text-xs text-slate-400">${r.row}</td>
+            <td class="py-2.5 px-3 font-mono text-xs font-semibold text-slate-700 whitespace-nowrap">${escapeHtml(r.kode)}</td>
+            <td class="py-2.5 px-3 text-slate-800">
+              <div class="font-medium leading-snug">${escapeHtml(r.uraian)}</div>
+              ${alasanHtml}
+            </td>
+            <td class="py-2.5 px-3 text-right font-mono text-xs text-slate-700 whitespace-nowrap">${formatRupiah(r.anggaran)}</td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold ${getSourceBadgeClass(r.sumber)}">
+                ${escapeHtml(r.sumber || "Kosong")}
+              </span>
+            </td>
+            <td class="py-2.5 px-3">
+              <select
+                data-row="${r.row}"
+                data-field="sdg"
+                class="tag-select w-full rounded-lg border ${r.sdg ? "border-emerald-300 bg-emerald-50/40" : "border-slate-300 bg-white"} px-2.5 py-1.5 text-xs text-slate-800 focus:border-emerald-500 outline-none"
+              >${sdgOptionsHtml(r.sdg)}</select>
+            </td>
+            <td class="py-2.5 px-2 text-center font-mono text-xs font-bold ${sdgCode !== "-" ? "text-emerald-700" : "text-slate-400"}">${sdgCode}</td>
+            <td class="py-2.5 px-3">
+              ${eligible
+                ? `<select
+                    data-row="${r.row}"
+                    data-field="prio"
+                    class="tag-select w-full rounded-lg border ${r.prio ? "border-indigo-300 bg-indigo-50/40" : "border-slate-300 bg-white"} px-2.5 py-1.5 text-xs text-slate-800 focus:border-indigo-500 outline-none"
+                  >${prioOptionsHtml(r.prio)}</select>`
+                : `<div class="w-full rounded-lg bg-slate-200/80 text-slate-500 px-2.5 py-1.5 text-xs text-center select-none">Khusus DDS / SDD</div>`
+              }
+            </td>
+            <td class="py-2.5 px-2 text-center font-mono text-xs font-bold ${prioCode !== "-" ? "text-indigo-700" : "text-slate-400"}">${prioCode}</td>
+          </tr>
+        `;
+      }).join("");
+
+      el("table-footer-count").textContent = `Menampilkan ${filtered.length} dari ${state.rows.length} baris`;
+    }
+
+    function renderAll() {
+      renderStats();
+      renderTable();
+    }
+
+    // =========================================================================
+    // 8. EVENT LISTENERS & INIT
+    // =========================================================================
+    function init() {
+      // Restore API key if saved locally
+      try {
+        const savedKey = localStorage.getItem("apbdes_gemini_api_key");
+        if (savedKey) el("api-key-input").value = savedKey;
+      } catch (e) {}
+
+      el("api-key-input").addEventListener("input", (e) => {
+        try {
+          localStorage.setItem("apbdes_gemini_api_key", e.target.value.trim());
+        } catch (err) {}
+      });
+
+      el("toggle-key-btn").addEventListener("click", () => {
+        const inp = el("api-key-input");
+        const isPwd = inp.type === "password";
+        inp.type = isPwd ? "text" : "password";
+        el("toggle-key-btn").innerHTML = `<i data-lucide="${isPwd ? "eye-off" : "eye"}" class="w-4 h-4"></i>`;
+        if (window.lucide) lucide.createIcons();
+      });
+
+      el("test-api-btn").addEventListener("click", testGeminiConnection);
+      el("close-error-btn").addEventListener("click", hideAiError);
+      el("run-ai-btn").addEventListener("click", runAiAutoTagging);
+      el("download-xlsx-btn").addEventListener("click", downloadPatchedExcel);
+
+      el("clear-tags-btn").addEventListener("click", () => {
+        state.rows.forEach(r => { r.sdg = ""; r.prio = ""; r.alasan = ""; });
+        renderAll();
+        showToast("Semua pilihan tagging telah direset.", "info");
+      });
+
+      el("clear-file-btn").addEventListener("click", () => {
+        state.fileName = "";
+        state.originalBuffer = null;
+        state.targetSheetName = "";
+        state.meta = null;
+        state.sdgOptions = [...DEFAULT_SDG_OPTIONS];
+        state.prioOptions = [...DEFAULT_PRIO_OPTIONS];
+        state.rows = [];
+        state.search = "";
+        state.filter = "all";
+        el("search-input").value = "";
+        el("filter-select").value = "all";
+        el("file-badge").classList.add("hidden");
+        el("clear-file-btn").classList.add("hidden");
+        hideAiError();
+        renderAll();
+        showToast("File dihapus. Silakan upload file Excel APBDes lainnya.", "info");
+      });
+
+      // Drag & drop + click upload
+      const dropzone = el("dropzone");
+      const fileInput = el("file-input");
+
+      dropzone.addEventListener("click", () => fileInput.click());
+      fileInput.addEventListener("change", (e) => {
+        if (e.target.files && e.target.files[0]) {
+          handleFileUpload(e.target.files[0]);
+          e.target.value = "";
+        }
+      });
+
+      dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("drop-active");
+      });
+      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("drop-active"));
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("drop-active");
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleFileUpload(e.dataTransfer.files[0]);
+        }
+      });
+
+      // Table dropdown manual edit delegation
+      el("table-body").addEventListener("change", (e) => {
+        if (!e.target.classList.contains("tag-select")) return;
+        const rowNum = Number(e.target.dataset.row);
+        const field = e.target.dataset.field;
+        const target = state.rows.find(r => r.row === rowNum);
+        if (!target) return;
+        target[field] = e.target.value;
+        renderAll();
+      });
+
+      el("search-input").addEventListener("input", (e) => {
+        state.search = e.target.value;
+        renderTable();
+      });
+
+      el("filter-select").addEventListener("change", (e) => {
+        state.filter = e.target.value;
+        renderTable();
+      });
+
+      renderAll();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    window.addEventListener("DOMContentLoaded", init);
+  </script>
+</body>
+</html>
